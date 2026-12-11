@@ -104,7 +104,7 @@
       { "number": 7, "name": "Luís Figo", "position": "RW", "isCaptain": true },
       { "number": 20, "name": "Anderson Luís de Souza", "position": "CAM", "alias": "deco", "display": "Deco" },
       { "number": 17, "name": "Cristiano Ronaldo", "position": "LW" },
-      { "number": 9, "name": "Pedro Miguel Carreiro Resendes", "position": "ST", "alias": "pauleta", "display": "Pauleta`" }
+      { "number": 9, "name": "Pedro Miguel Carreiro Resendes", "position": "ST", "alias": "pauleta", "display": "Pauleta" }
     ],
 
     "awayLineup": [

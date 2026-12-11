@@ -99,7 +99,7 @@
       { "number": 3, "name": "Rúben Dias", "position": "CB" },
       { "number": 25, "name": "Manuel Akanji", "position": "LCB", "goalsScored": 1 },
       { "number": 5, "name": "John Stones", "position": "RDM" },
-      { "number": 16, "name": "Rodrigo Hernández Cascante", "position": "LCDM", "alias": "rodri", "display": "Rodri" },
+      { "number": 16, "name": "Rodrigo Hernández Cascante", "position": "LDM", "alias": "rodri", "display": "Rodri" },
       { "number": 8, "name": "İlkay Gündoğan", "position": "LAM", "isCaptain": true },
       { "number": 17, "name": "Kevin De Bruyne", "position": "RAM" },
       { "number": 20, "name": "Bernardo Mota Veiga de Carvalho e Silva", "position": "RW", "alias": "bernardo", "display": "Bernardo Silva", "goalsScored": 2 },

@@ -27,7 +27,7 @@
 
     "awayLineup": [
       { "number": 1, "name": "Florin Niță", "position": "GK" },
-      { "number": 21, "name": "Marian Pleașcă", "position": "RB", "goalsScored": 1 },
+      { "number": 13, "name": "Marian Pleașcă", "position": "RB", "goalsScored": 1 },
       { "number": 14, "name": "Mihai Bălașa", "position": "RCB" },
       { "number": 21, "name": "Wilfried Moke", "position": "LCB" },
       { "number": 15, "name": "Marko Momčilović", "position": "LB" },
