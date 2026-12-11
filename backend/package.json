@@ -11,7 +11,8 @@
         "reset-db": "npx prisma migrate reset --force",
         "prisma:migrate": "prisma migrate deploy",
         "prisma:generate": "prisma generate",
-        "import:match": "tsx scripts/importMatch.ts"
+        "import:match": "tsx scripts/importMatch.ts",
+        "test": "vitest --run"
     },
     "dependencies": {
         "@prisma/adapter-better-sqlite3": "^7.9.1",
@@ -25,10 +26,14 @@
         "@types/cors": "^2.8.19",
         "@types/express": "^5.0.6",
         "@types/node": "^25.6.0",
+        "@types/supertest": "^7.2.1",
+        "fast-check": "^4.11.0",
         "nodemon": "^3.0.0",
         "prisma": "^7.9.1",
+        "supertest": "^7.3.2",
         "tsx": "^4.21.0",
-        "typescript": "^6.0.3"
+        "typescript": "^6.0.3",
+        "vitest": "^5.1.2"
     },
     "allowScripts": {
         "better-sqlite3@12.11.1": true,
