@@ -1,4 +1,4 @@
-import { LineupEntry } from "../types/football";
+import { LineupEntry } from "../types/football.js";
 
 /* Relevant constants for absolute positioning */
 const RIGHT_X = 85;
@@ -44,6 +44,7 @@ export const positionCoords: Record<string, Coordinates> = {
   CDM: { x: CENTRE_X, y: MID_Y + 5 },
   RDM: { x: RLEFT_X, y: MID_Y + 5 },
   LCM: { x: CLEFT_X - 3, y: MID_Y },
+  CM: { x: CENTRE_X, y: MID_Y },
   RCM: { x: RLEFT_X + 3, y: MID_Y },
   LAM: { x: CLEFT_X, y: AMID_Y },
   CAM: { x: CENTRE_X, y: AMID_Y },
