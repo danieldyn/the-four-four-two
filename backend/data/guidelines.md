@@ -22,39 +22,51 @@
 
 - Starting Eleven Only: Contains strictly the 11 starting players who kicked off the match (no substitutes or bench players).
 - Player Object Fields:
-  - number: Jersey number as an integer.
+  - number: Jersey number as an integer. Numbers must be unique within a lineup.
   - name: Player's full legal name, including correct accents/diacritics (e.g., "Vinícius José Paixão de Oliveira Júnior").
-  - position: Standard tactical position abbreviation (e.g., "GK", "RB", "RCB", "LCB", "LB", "CDM", "RCM", "LCM", "CAM", "RW", "LW", "ST", "LS", "RS", "SS").
+  - position: Tactical position code, written in capitals. The importer accepts only the codes below and rejects any other value.
+    - Goalkeeper: `GK`
+    - Defenders: `LB` (left back), `LCB` (left centre back), `CB` (centre back, when there is only one), `RCB` (right centre back), `RB` (right back), `LWB` (left wing back), `RWB` (right wing back)
+    - Defensive midfielders: `LDM`, `CDM` (central defensive midfielder), `RDM`
+    - Central midfielders: `LCM`, `CM` (central midfielder, when there is no left or right side), `RCM`
+    - Attacking midfielders: `LAM`, `CAM` (central attacking midfielder), `RAM`
+    - Wide midfielders: `LM` (left midfielder), `RM` (right midfielder)
+    - Wingers: `LW` (left winger), `RW` (right winger)
+    - Forwards: `LS` (left striker), `ST` (striker), `RS` (right striker), `CF` (centre forward), `SS` (second striker)
 
 ## 4. Captains and Goalscorers
 
 The database automatically defaults to zero goals scored and no captaincy for all players in a match.
-It is only necessary to outline the captain and the goalscores using:
+It is only necessary to outline the captain and the goalscorers using:
 
-```JSON
+```json
 "isCaptain": true
 ```
 
 And, respectively:
 
-```JSON
-"goalsScored: 1
+```json
+"goalsScored": 1
 ```
 
 Failing to add these currently does not void the input as invalid, it just does not display the additional data in-game.
 
 > Note: Own goals, penalties and free kicks are not yet supported.
 
-## 6. Optional Fields: alias and display
+## 5. Optional Fields: alias and display
 
 - Condition for Inclusion: Included only for players widely known in the footballing world by a single-word moniker or nickname rather than their legal surname (e.g., Brazilian/Portuguese single names, or monikers like "Chicharito", "Koke", "Memphis").
 - alias: Strictly lowercase, no special accents, must be separated by hyphens and should avoid abbreviations (e.g., "vinicius-junior", "gilberto-silva", "cafu").
 - display: Appears every time alias is present. Contains the properly capitalised and accented version as shown on official TV graphics or shirt names (e.g., "Roberto Carlos", "Thiago Silva", "Vinícius Júnior"). It is possible to have display without an alias for names that are very complex but no aliases exist (e.g., "Miguel Ángel Nadal", "Bruno Martins Indi", "Juan Sebastián Verón")
 - Standard Names: If a player is known by their standard legal surname (e.g., "David Beckham", "Oliver Kahn", "Lionel Messi"), both "alias" and "display" are completely omitted.
 
-## 7. Format Sample
+## 6. Format Sample
 
-```JSON
+The sample below is annotated JSONC (JSON with comments). Remove the comments before using it as a file.
+The score line shows the regular format. Use one of the other two score formats from section 1 when the match needs it:
+`"1 - 1 (a.e.t.)"` or `"1 - 1 (4 - 2 on pens)"`.
+
+```jsonc
 [
   {
     "homeTeam": "A",
@@ -67,8 +79,6 @@ Failing to add these currently does not void the input as invalid, it just does 
     "venue": "D",
     "date": "2000-10-20",
     "score": "3 - 0",
-    //"score": "1 - 1 (a.e.t.)",
-    //"score": "1 - 1 (4 - 2 on pens)",
 
     "homeLineup": [
       { "number": 1, "name": "A B", "position": "GK", "alias": "normalised-alias", "display": "Capitalised Display Name" },
@@ -85,16 +95,9 @@ Failing to add these currently does not void the input as invalid, it just does 
     ],
 
     "awayLineup": [
-      // same layout
+      // Same layout as homeLineup: exactly 11 players
     ]
-  },
-
-  {
-    // next match
-  },
-
-  {
-    // etc.
   }
+  // Further matches follow the same layout
 ]
 ```

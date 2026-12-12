@@ -22,7 +22,7 @@ example is in the `world_cup/2010-wc.json` file, where we have the winger Pedro 
 him as just "Pedro" since his early days in the Spanish League. The database needs the full name to help us have
 unique "full-name slugs", but the guess logic tries to see if an alias exists when checking player guesses.
 Similarly, when displaying a correctly guessed player, the app checks whether the database contains a display name.
-Also refer to `data/guidelines.txt` for a good starting point. It's just as fine to start from an existing curated JSON too.
+Also refer to `data/guidelines.md` for a good starting point. It's just as fine to start from an existing curated JSON too.
 
 ## 2. Import the Match
 
@@ -51,4 +51,6 @@ Open the server:
     npm run dev
 ```
 
-Then, in your browser, enter `localhost:4000/matches/id`, where `id` is the ID of the match according to the Prisma Studio.
+Then, in your browser, open `localhost:4000/matches/random` to get a random match as JSON.
+To limit the match to one category, add `?category=<label>`, where `<label>` is part of the match's competition name
+(for example, `localhost:4000/matches/random?category=Champions League`).
