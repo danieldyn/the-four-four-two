@@ -4,6 +4,19 @@ import prisma from "./db.js";
 const router: Router = express.Router();
 
 /**
+ * Reads a query parameter that may appear at most once. A missing parameter
+ * gives `undefined`. A repeated key (an array) or a bracket form (an object)
+ * is rejected.
+ */
+function readSingleParam(value: unknown): { ok: true; value: string | undefined } | { ok: false } {
+  if (value === undefined)
+    return { ok: true, value: undefined };
+  if (typeof value === "string")
+    return { ok: true, value };
+  return { ok: false };
+}
+
+/**
  * Endpoint that provides a random match object from the database.
  * Designed to be used when pressing the "New Game" button, so
  * it allows the URL query to specify the category and the IDs
@@ -12,8 +25,16 @@ const router: Router = express.Router();
 router.get("/random", async (_req: Request, res: Response) => {
   try {
     // Extract additional information from the URL query string
-    const category = (_req.query.category as string | undefined)?.trim();
-    const excluded = _req.query.exclude as string | undefined;
+    const categoryParam = readSingleParam(_req.query.category);
+    if (!categoryParam.ok)
+      return res.status(400).json({ error: "Query parameter 'category' may be given only once" });
+
+    const excludeParam = readSingleParam(_req.query.exclude);
+    if (!excludeParam.ok)
+      return res.status(400).json({ error: "Query parameter 'exclude' may be given only once" });
+
+    const category = categoryParam.value?.trim();
+    const excluded = excludeParam.value;
 
     let excludedIds: number[] = [];
     if (excluded)

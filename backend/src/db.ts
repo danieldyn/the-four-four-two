@@ -2,7 +2,7 @@ import { PrismaClient } from "@prisma/client";
 import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 
 const adapter = new PrismaBetterSqlite3({
-    url: 'file:./prisma/dev.db'
+    url: process.env.DATABASE_URL ?? "file:./prisma/dev.db"
 })
 
 // This ensures we don't create multiple Prisma instances during development restarts
