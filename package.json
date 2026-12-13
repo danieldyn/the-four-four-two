@@ -9,7 +9,7 @@
     "frontend": "npm run dev --prefix frontend",
     "dev": "concurrently \"npm run backend\" \"npm run frontend\"",
     "studio": "cd backend && npx prisma studio",
-    "import:match": "node backend/scripts/importMatch.js",
+    "import:match": "npm --prefix backend run import:match --",
     "reset-db": "cd backend && npx prisma migrate reset --force && cd ..",
     "dev:fresh": "npm run reset-db && npm run dev"
   },
