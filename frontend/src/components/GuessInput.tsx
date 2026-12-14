@@ -5,17 +5,20 @@ import React, { useState, useRef } from "react";
  * Requires a callback for hints, one for resigning and one for handling local guesses.
  */
 interface GuessInputProps {
-  onGuess: (guess: string) => void;
+  /** Returns true to keep the typed text (for example, an ambiguous surname), false to clear it. */
+  onGuess: (guess: string) => boolean;
   onHint: () => void;
   isFinished: boolean;
   onResign: () => void;
+  /** Temporary message shown as the placeholder. When null, the default placeholder is shown. */
+  feedback: string | null;
 }
 
 /**
  * Captures and processes user input locally against the match data obtained from the server.
  * Also supports the in-game hint system.
  */
-const GuessInput: React.FC<GuessInputProps> = ({ onGuess, onHint, isFinished, onResign }) => {
+const GuessInput: React.FC<GuessInputProps> = ({ onGuess, onHint, isFinished, onResign, feedback }) => {
   const [value, setValue] = useState<string>("");
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -26,8 +29,9 @@ const GuessInput: React.FC<GuessInputProps> = ({ onGuess, onHint, isFinished, on
     if (!trimmedGuess || isFinished)
       return;
 
-    onGuess(trimmedGuess);
-    setValue("");
+    const keepText = onGuess(trimmedGuess);
+    if (!keepText)
+      setValue("");
 
     // Dismiss keyboard on mobile after submission
     inputRef.current?.blur();
@@ -40,7 +44,7 @@ const GuessInput: React.FC<GuessInputProps> = ({ onGuess, onHint, isFinished, on
         type="text"
         value={value}
         onChange={(e: React.ChangeEvent<HTMLInputElement>) => setValue(e.target.value)}
-        placeholder="Enter player name"
+        placeholder={feedback ?? "Enter player name"}
         disabled={isFinished}
         className="flex-1 min-w-0 p-2 font-bold text-base rounded-md border border-white/20 bg-black/40 text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:opacity-50"
       />

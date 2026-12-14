@@ -1,8 +1,7 @@
 import { useNavigate } from "react-router-dom";
+import { CATEGORIES } from "../config/categories";
 
 // REVIEW: More categories are to be added
-const CATEGORIES = ["All Matches", "World Cup", "Champions League", "🇷🇴 SuperLiga"];
-
 const HomePage: React.FC = () => {
   const navigate = useNavigate();
 

@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback } from "react";
-import { useSearchParams, useNavigate, NavigateFunction } from "react-router-dom";
+import React, { useState, useEffect, useCallback, useRef } from "react";
+import { Link, useSearchParams, useNavigate, NavigateFunction } from "react-router-dom";
 
 import GuessInput from "../components/GuessInput";
 import GuessHistory from "../components/GuessHistory";
@@ -7,11 +7,14 @@ import LineupBoard from "../components/LineupBoard";
 import MatchHeader from "../components/MatchHeader";
 import GameHeader from "../components/GameHeader";
 import { GridIcon, PitchIcon } from "../assets/icons";
-import { Match, GuessResponse } from "../types/football";
-import slugify from "../utils/slugify";
+import { parseCategoryParam } from "../config/categories";
+import { addPlayed, clearPlayed, removeLegacyRecord } from "../utils/playedRecord";
+import { Match, Player } from "../types/football";
+import { isGameFinished, resolveGuess } from "../utils/guessResolver";
+import { useFeedback } from "../hooks/useFeedback";
+import { useMatchLoader } from "../hooks/useMatchLoader";
 
 /**
- * The shape of a guess' tracker.
  */
 export interface Guess {
   guess: string;
@@ -22,7 +25,16 @@ export interface Guess {
 // Key-value pair for hints
 type HintsUsed = Record<string, boolean>;
 
-const apiUrl = import.meta.env.VITE_API_URL;
+// How long each guess message stays in the input placeholder
+const ALREADY_FEEDBACK_MS = 1500;
+const AMBIGUOUS_FEEDBACK_MS = 3000;
+
+// Styling shared by the centred status panels (warm-up, errors, victory, unknown category)
+const statusCardClass =
+  "fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center justify-center w-[min(90vw,500px)] max-h-[500px] py-8 px-10 text-center text-slate-200 bg-black/25 border-l border-white/10 rounded-xl box-border";
+
+const statusButtonClass =
+  "py-2 px-4 bg-[#2e7d32] hover:bg-[#1b5e20] text-white rounded-md border-0 cursor-pointer font-medium transition-colors";
 
 /**
  * The Game Page component, containing:
@@ -31,124 +43,102 @@ const apiUrl = import.meta.env.VITE_API_URL;
  *            - A right container (a list of masked and guessed names and the input form)
  */
 const GamePage: React.FC = () => {
-  const [match, setMatch] = useState<Match | null>(null);
   const [guesses, setGuesses] = useState<Guess[]>([]);
   const [hintsUsed, setHintsUsed] = useState<HintsUsed>({});
-  const [isFinished, setIsFinished] = useState<boolean>(false);
-  const [gameOverMessage, setGameOverMessage] = useState<string | null>(null);
+  const [resigned, setResigned] = useState<boolean>(false);
   const [mobileView, setMobileView] = useState<'lineups' | 'history'>('lineups');
+  const feedback = useFeedback();
+  const { state: loadState, load, retry } = useMatchLoader();
   const navigate: NavigateFunction = useNavigate();
 
-  // Resigning will reveal unguessed players and finish the game
-  const handleResign = () => setIsFinished(true);
+  const match = loadState.status === "ready" ? loadState.match : null;
+
+  // Slugs of the players credited in this game
+  const credited = new Set(guesses.map((g) => g.guess));
+
+  // The game ends on resignation, or when every player in the match is credited
+  const isFinished = match !== null && isGameFinished(resigned, credited, match.lineups);
+
+  // Resigning reveals the uncredited players and finishes the game
+  const handleResign = () => setResigned(true);
 
   // Extract category parameter from the URL
   const [searchParams] = useSearchParams();
   const category = searchParams.get("category");
 
-  // Callback for New Random Game, which locally stores played games' IDs
-  const fetchNewGame = useCallback(() => {
-    // Reset state for new game
-    setMatch(null);
+  // Played records are kept per category. `label` is null for All Matches.
+  const parsedCategory = parseCategoryParam(category);
+  const label = parsedCategory.ok ? parsedCategory.label : null;
+
+  // Remove the legacy shared record once on Game Page load
+  useEffect(() => {
+    removeLegacyRecord();
+  }, []);
+
+  // Records each loaded match once. The ref stops a re-run in the same render
+  // from recording a match under a category it was not loaded for.
+  const recordedMatchRef = useRef<Match | null>(null);
+  useEffect(() => {
+    if (loadState.status !== "ready" || recordedMatchRef.current === loadState.match) return;
+    recordedMatchRef.current = loadState.match;
+    addPlayed(label, loadState.match.id);
+  }, [loadState, label]);
+
+  // Clears the game state and requests a new match for the current category
+  const startGame = useCallback(() => {
     setGuesses([]);
     setHintsUsed({});
-    setIsFinished(false);
-    setGameOverMessage(null);
+    setResigned(false);
+    load(category);
+  }, [category, load]);
 
-    let fetchUrl = `${apiUrl}/matches/random`;
-    const params = new URLSearchParams();
-
-    if (category)
-      params.append("category", category);
-
-    // Read played matches from local storage
-    const playedIdsStr = localStorage.getItem("playedMatches") || "";
-    if (playedIdsStr)
-      params.append("exclude", playedIdsStr);
-
-    if (params.toString())
-      fetchUrl += `?${params.toString()}`;
-
-    fetch(fetchUrl)
-      .then((res) => {
-        if (!res.ok) {
-          if (res.status === 404)
-            throw new Error("You have played all available games in this category!");
-          throw new Error("Failed to fetch match");
-        }
-        return res.json();
-      })
-      .then((data: Match) => {
-        setMatch(data);
-
-        // Save new match ID in the local storage array
-        const playedArray = playedIdsStr ? playedIdsStr.split(",") : [];
-        if (!playedArray.includes(data.id.toString())) {
-          playedArray.push(data.id.toString());
-          localStorage.setItem("playedMatches", playedArray.join(","));
-        }
-      })
-      .catch((err) => {
-        console.error("Failed to fetch match:", err);
-        setGameOverMessage(err.message);
-      });
-  }, [category]);
-
-  useEffect(() => {
-    fetchNewGame();
-  }, [fetchNewGame]);
-
-  // Process the guess
-  const addGuess = (slug: string, result: "correct" | "wrong", playerData: GuessResponse | null) => {
-    if (result === "correct" && playerData?.player) {
-      const fullName = `${playerData.player.firstName} ${playerData.player.lastName}`;
-
-      setGuesses((prev) => [
-        ...prev,
-        {
-          guess: slug,
-          result,
-          display: fullName,
-        },
-      ]);
-    } else {
-      setGuesses((prev) => [
-        ...prev,
-        {
-          guess: slug,
-          result,
-          display: slug,
-        },
-      ]);
-    }
+  // Replay Category clears only this category's played record, then starts a new load
+  const replayCategory = () => {
+    clearPlayed(label);
+    startGame();
   };
 
-  // Checks user input against the match data stored locally
-  const handleGuessSubmission = (guess: string) => {
+  // Start a game on mount and whenever the category changes
+  useEffect(() => {
+    startGame();
+  }, [startGame]);
+
+  // Adds a credited player to the guess list. Wrong guesses are not stored.
+  const addCredit = (slug: string, player: Player) => {
+    const fullName = `${player.firstName} ${player.lastName}`;
+
+    setGuesses((prev) =>
+      prev.some((g) => g.guess === slug)
+        ? prev
+        : [...prev, { guess: slug, result: "correct", display: fullName }]
+    );
+  };
+
+  // Resolves the typed guess against the match. Returns true to keep the typed text.
+  const handleGuessSubmission = (guess: string): boolean => {
     if (!match || isFinished)
-      return;
+      return false;
 
-    const normalisedGuess = slugify(guess);
-    const matchingLineup = match.lineups.find((lineupEntry) => {
-      const player = lineupEntry.player;
+    const resolution = resolveGuess(guess, match.lineups, credited);
 
-      return (
-        player.slug === normalisedGuess ||
-        player.slug.endsWith(`-${normalisedGuess}`) ||
-        player.alias === normalisedGuess ||
-        player.alias?.endsWith(`-${normalisedGuess}`)
-      );
-    });
-
-    if (matchingLineup) {
-      addGuess(matchingLineup.player.slug, "correct", {
-        result: "correct",
-        player: matchingLineup.player,
-        team: matchingLineup.team,
-      });
-    } else {
-      addGuess(normalisedGuess, "wrong", null);
+    if (resolution.kind === "credit") {
+      const entry = match.lineups.find((l) => l.player.slug === resolution.slug);
+      if (entry)
+        addCredit(entry.player.slug, entry.player);
+      return false;
     }
+
+    if (resolution.kind === "already") {
+      feedback.show("Already guessed", ALREADY_FEEDBACK_MS);
+      return false;
+    }
+
+    if (resolution.kind === "ambiguous") {
+      feedback.show("Several players share that name. Add a first name.", AMBIGUOUS_FEEDBACK_MS);
+      return true;
+    }
+
+    return false;
   };
 
   // Using a hint wll reveal several letters from the mask of a player
@@ -177,42 +167,10 @@ const GamePage: React.FC = () => {
     }
   };
 
-  // Return a special victory screen when the user beats all games in the selected category
-  if (gameOverMessage) {
+  // Warm-up screen while the match request is pending
+  if (loadState.status === "loading")
     return (
-      <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center justify-center w-[min(90vw,500px)] max-h-[500px] py-8 px-10 text-center text-slate-200 bg-black/25 border-l border-white/10 rounded-xl box-border">
-        <h2 className="mt-4 text-2xl text-sky-400 animate-pulse font-bold">Category Conquered!</h2>
-        <p className="text-slate-400 text-sm my-3">{gameOverMessage}</p>
-        <div className="flex justify-center gap-12 mt-4">
-          <button
-            type="button"
-            className="py-2 px-4 bg-[#2e7d32] hover:bg-[#1b5e20] text-white rounded-md border-0 cursor-pointer font-medium transition-colors"
-            onClick={() => {
-              localStorage.removeItem("playedMatches");
-              fetchNewGame();
-            }}
-          >
-            Replay Category
-          </button>
-          <button
-            type="button"
-            className="py-2 px-4 bg-[#2e7d32] hover:bg-[#1b5e20] text-white rounded-md border-0 cursor-pointer font-medium transition-colors"
-            onClick={() => {
-              localStorage.removeItem("playedMatches");
-              navigate("/");
-            }}
-          >
-            Back to Main Menu
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-   // Return a special warmup screen while the full match data is unavailable
-  if (!match)
-    return (
-      <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center justify-center w-[min(90vw,500px)] max-h-[500px] py-8 px-10 text-center text-slate-200 bg-black/25 border-l border-white/10 rounded-xl box-border">
+      <div className={statusCardClass}>
         <div className="text-5xl animate-spin">
           <div>⚽</div>
         </div>
@@ -221,12 +179,73 @@ const GamePage: React.FC = () => {
       </div>
     );
 
+  // Victory screen when the player has finished every game in the selected category
+  if (loadState.status === "exhausted")
+    return (
+      <div className={statusCardClass}>
+        <h2 className="mt-4 text-2xl text-sky-400 animate-pulse font-bold">Category Conquered!</h2>
+        <p className="text-slate-400 text-sm my-3">You have played all available games in this category!</p>
+        <div className="flex justify-center gap-12 mt-4">
+          <button type="button" className={statusButtonClass} onClick={replayCategory}>
+            Replay Category
+          </button>
+          <button type="button" className={statusButtonClass} onClick={() => navigate("/")}>
+            Back to Main Menu
+          </button>
+        </div>
+      </div>
+    );
+
+  // Connection error, with a retry
+  if (loadState.status === "network-error")
+    return (
+      <div className={statusCardClass}>
+        <h2 className="mt-4 text-2xl text-sky-400 font-bold">Connection lost</h2>
+        <p className="text-slate-400 text-sm my-3">
+          We could not reach the server. Check your connection and try again.
+        </p>
+        <div className="flex justify-center mt-4">
+          <button type="button" className={statusButtonClass} onClick={retry}>
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+
+  // Server error, with a retry
+  if (loadState.status === "server-error")
+    return (
+      <div className={statusCardClass}>
+        <h2 className="mt-4 text-2xl text-sky-400 font-bold">Something went wrong</h2>
+        <p className="text-slate-400 text-sm my-3">The server could not return a match. Please try again.</p>
+        <div className="flex justify-center mt-4">
+          <button type="button" className={statusButtonClass} onClick={retry}>
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+
+  // The category parameter is not one of the categories on the home page
+  if (loadState.status === "unknown-category")
+    return (
+      <div className={statusCardClass}>
+        <h2 className="mt-4 text-2xl text-sky-400 font-bold">Unknown category</h2>
+        <p className="text-slate-400 text-sm my-3">This category does not exist.</p>
+        <Link to="/" className="text-lime-200 underline mt-4">
+          Back to Home
+        </Link>
+      </div>
+    );
+
+  if (!match) return null;
+
   const homeLineup = match.lineups.filter((p) => p.team === match.homeTeam);
   const awayLineup = match.lineups.filter((p) => p.team === match.awayTeam);
 
   return (
     <div className="min-h-[100dvh] bg-gradient-to-b from-[#0b1d0b] to-[#123d12] flex flex-col">
-      <GameHeader onRestart={fetchNewGame} />
+      <GameHeader onRestart={startGame} />
 
       <MatchHeader match={match} />
 
@@ -294,6 +313,7 @@ const GamePage: React.FC = () => {
             onHint={handleHint}
             isFinished={isFinished}
             onResign={handleResign}
+            feedback={feedback.message}
           />
         </div>
       </div>
